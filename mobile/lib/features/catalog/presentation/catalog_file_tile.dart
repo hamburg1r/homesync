@@ -11,6 +11,7 @@ class CatalogFileTile extends StatelessWidget {
     required this.file,
     required this.busy,
     this.pendingPcRemoval = false,
+    this.emphasizeLocalBytes = false,
     this.onPin,
     this.onUnpin,
     this.onDeleteFromPc,
@@ -27,6 +28,8 @@ class CatalogFileTile extends StatelessWidget {
   final CatalogFile file;
   final bool busy;
   final bool pendingPcRemoval;
+  /// Stronger on-device vs metadata-only cues (Removed from PC browse).
+  final bool emphasizeLocalBytes;
   final Future<String?> Function(CatalogFile file)? onPin;
   final Future<String?> Function(CatalogFile file)? onUnpin;
   final Future<String?> Function(CatalogFile file)? onDeleteFromPc;
@@ -47,15 +50,18 @@ class CatalogFileTile extends StatelessWidget {
     final tags = file.tags.isEmpty ? 'no tags' : file.tags.join(', ');
     final modeLabel =
         pendingPcRemoval ? 'pending removal' : file.statusLabel();
-    final chipColor = pendingPcRemoval ||
-            file.isDeleted ||
-            file.isUploadFailed
+    final showLocalCue = emphasizeLocalBytes && file.isDeleted;
+    final chipColor = pendingPcRemoval || file.isUploadFailed
         ? theme.colorScheme.errorContainer
-        : file.isUploadPending
-            ? theme.colorScheme.tertiaryContainer
-            : file.isPinned
-                ? theme.colorScheme.primaryContainer
-                : theme.colorScheme.surfaceContainerHighest;
+        : file.isDeleted
+            ? (file.hasLocalBytes
+                ? theme.colorScheme.secondaryContainer
+                : theme.colorScheme.surfaceContainerHighest)
+            : file.isUploadPending
+                ? theme.colorScheme.tertiaryContainer
+                : file.isPinned
+                    ? theme.colorScheme.primaryContainer
+                    : theme.colorScheme.surfaceContainerHighest;
     final provenance = pendingPcRemoval
         ? 'Pending PC removal'
         : file.provenanceSubtitle;
@@ -81,6 +87,17 @@ class CatalogFileTile extends StatelessWidget {
       subtitle: Text(subtitle),
       isThreeLine: true,
       trailing: Chip(
+        avatar: showLocalCue
+            ? Icon(
+                file.hasLocalBytes
+                    ? Icons.phone_android_outlined
+                    : Icons.cloud_off_outlined,
+                size: 16,
+                color: file.hasLocalBytes
+                    ? theme.colorScheme.onSecondaryContainer
+                    : theme.colorScheme.onSurfaceVariant,
+              )
+            : null,
         label: Text(modeLabel),
         visualDensity: VisualDensity.compact,
         side: BorderSide(color: theme.colorScheme.outlineVariant),

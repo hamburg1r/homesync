@@ -126,6 +126,49 @@ void main() {
     expect(find.text('Could not reach catalog'), findsOneWidget);
   });
 
+  testWidgets('Removed from PC shows on-device vs metadata-only chips',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CatalogBrowseView(
+          state: CatalogViewState.ready,
+          browseMode: BrowseMode.removedFromPc,
+          files: const [
+            CatalogFile(
+              fileId: 'f1',
+              contentHash:
+                  'abc0123456789abcdef0123456789abcdef0123456789abcdef0123456789ab',
+              hashAlgo: 'blake3',
+              sizeBytes: 12,
+              title: 'still-here.pdf',
+              createdAt: '2026-07-31T00:00:00Z',
+              updatedAt: '2026-07-31T00:00:00Z',
+              deletedAt: '2026-07-31T01:00:00Z',
+              hasLocalBytes: true,
+            ),
+            CatalogFile(
+              fileId: 'f2',
+              contentHash:
+                  'def0123456789abcdef0123456789abcdef0123456789abcdef0123456789ab',
+              hashAlgo: 'blake3',
+              sizeBytes: 8,
+              title: 'gone.pdf',
+              createdAt: '2026-07-31T00:00:00Z',
+              updatedAt: '2026-07-31T00:00:00Z',
+              deletedAt: '2026-07-31T01:00:00Z',
+              hasLocalBytes: false,
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('on device'), findsOneWidget);
+    expect(find.text('metadata only'), findsOneWidget);
+    expect(find.text('On device'), findsOneWidget);
+    expect(find.text('Metadata only'), findsOneWidget);
+  });
+
   testWidgets('drawer lists Removed from PC browse mode', (tester) async {
     BrowseMode? selected;
     await tester.pumpWidget(

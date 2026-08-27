@@ -103,7 +103,9 @@ abstract class CatalogFile with _$CatalogFile {
 
   /// Chip / status text (availability or local upload state).
   String statusLabel({String? activeUploadPhase}) {
-    if (isDeleted) return 'removed';
+    if (isDeleted) {
+      return hasLocalBytes ? 'on device' : 'metadata only';
+    }
     if (isUploadFailed) return 'failed';
     if (isUploadPending) {
       final phase = activeUploadPhase?.trim();

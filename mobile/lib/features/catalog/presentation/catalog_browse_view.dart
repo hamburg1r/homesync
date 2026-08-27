@@ -306,6 +306,37 @@ class CatalogBrowseView extends StatelessWidget {
               onTap: onTreeNavigateUp,
             ),
           ?progressBanner,
+          if (browseMode == BrowseMode.removedFromPc)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: Wrap(
+                spacing: 12,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Icon(
+                    Icons.phone_android_outlined,
+                    size: 16,
+                    color: Theme.of(context).colorScheme.secondary,
+                  ),
+                  Text(
+                    'On device',
+                    style: Theme.of(context).textTheme.labelMedium,
+                  ),
+                  Text('= local copy remains', style: Theme.of(context).textTheme.bodySmall),
+                  Icon(
+                    Icons.cloud_off_outlined,
+                    size: 16,
+                    color: Theme.of(context).colorScheme.outline,
+                  ),
+                  Text(
+                    'Metadata only',
+                    style: Theme.of(context).textTheme.labelMedium,
+                  ),
+                  Text('= no local bytes', style: Theme.of(context).textTheme.bodySmall),
+                ],
+              ),
+            ),
           if (!syncEnabled)
             MaterialBanner(
               content: Text(
@@ -485,6 +516,8 @@ class _CatalogBrowseBody extends StatelessWidget {
                     busy: busyFileId == file.fileId,
                     pendingPcRemoval:
                         pendingDeletionIds.contains(file.fileId),
+                    emphasizeLocalBytes:
+                        browseMode == BrowseMode.removedFromPc,
                     onPin: onPin,
                     onUnpin: onUnpin,
                     onDeleteFromPc: onDeleteFromPc,
@@ -551,6 +584,8 @@ class _CatalogBrowseBody extends StatelessWidget {
                       busy: busyFileId == file.fileId,
                       pendingPcRemoval:
                           pendingDeletionIds.contains(file.fileId),
+                      emphasizeLocalBytes:
+                          browseMode == BrowseMode.removedFromPc,
                       onPin: onPin,
                       onUnpin: onUnpin,
                       onDeleteFromPc: onDeleteFromPc,
