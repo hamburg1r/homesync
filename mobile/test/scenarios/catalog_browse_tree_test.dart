@@ -60,4 +60,20 @@ void main() {
     final images = buildTreeRows(files: files, treePrefix: 'Media/Images');
     expect(images.whereType<CatalogTreeFileRow>(), hasLength(2));
   });
+
+  test('collectCatalogFolderPrefixes returns sorted unique parents', () {
+    final files = [
+      file(id: '1', title: 'a', browsePath: 'vault/note.md'),
+      file(id: '2', title: 'b', browsePath: 'vault/sub/x.txt'),
+      file(id: '3', title: 'c', browsePath: 'other/y.pdf'),
+    ];
+    expect(
+      collectCatalogFolderPrefixes(files),
+      ['other', 'vault', 'vault/sub'],
+    );
+    expect(
+      filterCatalogFolderPrefixes(['vault', 'vault/sub', 'other'], 'sub'),
+      ['vault/sub'],
+    );
+  });
 }

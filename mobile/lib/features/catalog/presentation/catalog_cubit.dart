@@ -730,6 +730,12 @@ class CatalogCubit extends Cubit<CatalogState> {
   Future<List<FolderPinSubscription>> listFolderPinSubscriptions() =>
       folderPinSubscriptions.list();
 
+  /// Distinct catalog folder prefixes for folder-pin picker autocomplete.
+  Future<List<String>> listCatalogFolderPrefixes() async {
+    final files = await repository.listActiveFiles();
+    return collectCatalogFolderPrefixes(files);
+  }
+
   Future<String?> setFolderPinEnabled(String id, {required bool enabled}) async {
     try {
       await folderPinSubscriptions.setEnabled(id, enabled: enabled);

@@ -117,3 +117,33 @@ List<CatalogTreeRow> buildTreeRows({
   ];
   return rows;
 }
+
+/// All distinct catalog folder prefixes from file browse paths (sorted).
+List<String> collectCatalogFolderPrefixes(Iterable<CatalogFile> files) {
+  final out = <String>{};
+  for (final file in files) {
+    var path = (file.browsePath ?? file.displayName).replaceAll('\\', '/');
+    if (path.startsWith('/')) path = path.substring(1);
+    final parts = path.split('/');
+    if (parts.length <= 1) continue;
+    for (var i = 1; i < parts.length; i++) {
+      out.add(parts.sublist(0, i).join('/'));
+    }
+  }
+  final list = out.toList()
+    ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+  return list;
+}
+
+/// [prefixes] whose path contains [query] (case-insensitive).
+List<String> filterCatalogFolderPrefixes(
+  Iterable<String> prefixes,
+  String query,
+) {
+  final q = query.trim().toLowerCase();
+  if (q.isEmpty) return prefixes.toList();
+  return [
+    for (final p in prefixes)
+      if (p.toLowerCase().contains(q)) p,
+  ];
+}

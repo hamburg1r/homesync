@@ -33,6 +33,7 @@ class SettingsSheet extends StatefulWidget {
     this.onRulesChanged,
     this.listFolderPins,
     this.onKeepFolderOnDevice,
+    this.listCatalogFolderPrefixes,
     this.onSetFolderPinEnabled,
     this.onDeleteFolderPin,
     this.currentDeviceId,
@@ -53,6 +54,7 @@ class SettingsSheet extends StatefulWidget {
     required String localRoot,
     String? name,
   })? onKeepFolderOnDevice;
+  final Future<List<String>> Function()? listCatalogFolderPrefixes;
   final Future<String?> Function(String id, {required bool enabled})?
       onSetFolderPinEnabled;
   final Future<String?> Function(String id)? onDeleteFolderPin;
@@ -120,11 +122,15 @@ class _SettingsSheetState extends State<SettingsSheet> {
   }
 
   Future<void> _addFolderPin() async {
+    final prefixes =
+        await widget.listCatalogFolderPrefixes?.call() ?? const <String>[];
+    if (!mounted) return;
     final draft = await showDialog<
         ({String name, String pathPrefix, String localRoot})>(
       context: context,
       builder: (context) => AddFolderPinDialog(
         initialLocalRoot: widget.settings.pinDestinationDir ?? '',
+        availablePrefixes: prefixes,
       ),
     );
     if (draft == null || widget.onKeepFolderOnDevice == null) return;

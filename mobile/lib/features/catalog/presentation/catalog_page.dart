@@ -69,6 +69,7 @@ class _CatalogPageState extends State<CatalogPage> with WidgetsBindingObserver {
               localRoot: localRoot,
               name: name,
             ),
+        listCatalogFolderPrefixes: cubit.listCatalogFolderPrefixes,
         onSetFolderPinEnabled: (id, {required enabled}) =>
             cubit.setFolderPinEnabled(id, enabled: enabled),
         onDeleteFolderPin: cubit.deleteFolderPinSubscription,
@@ -201,6 +202,8 @@ class _CatalogPageState extends State<CatalogPage> with WidgetsBindingObserver {
     String pathPrefix,
   ) async {
     final cubit = context.read<CatalogCubit>();
+    final prefixes = await cubit.listCatalogFolderPrefixes();
+    if (!context.mounted) return 'cancelled';
     final draft = await showDialog<
         ({String name, String pathPrefix, String localRoot})>(
       context: context,
@@ -208,6 +211,7 @@ class _CatalogPageState extends State<CatalogPage> with WidgetsBindingObserver {
         initialPrefix: pathPrefix,
         initialName: pathPrefix.split('/').last,
         initialLocalRoot: cubit.settings.pinDestinationDir ?? '',
+        availablePrefixes: prefixes,
       ),
     );
     if (draft == null) return 'cancelled';
