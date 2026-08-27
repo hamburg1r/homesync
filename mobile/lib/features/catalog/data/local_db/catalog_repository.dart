@@ -113,15 +113,15 @@ class CatalogRepository {
               ..where((t) => t.fileId.equals(file.fileId)))
             .go();
 
-        // Tombstone: drop local pin bytes only when bound to server.
+        // Tombstone: drop local bytes when bound (pin/CAS + tracked origin paths).
         if (file.deletedAt != null) {
           final bound = await _isBoundToServer(file.fileId);
           if (bound) {
-            await clearPinLocalPath(file.fileId);
-            await _deleteBlobIfUnreferenced(
+            await _discardLocalMaterialization(
+              fileId: file.fileId,
               algo: file.hashAlgo,
               contentHash: file.contentHash,
-              exceptFileId: file.fileId,
+              includeOrigins: true,
             );
           }
           await clearBoundToServer(file.fileId);
@@ -272,11 +272,11 @@ class CatalogRepository {
     final bound = await _isBoundToServer(fileId);
     if (row != null) {
       if (bound) {
-        await clearPinLocalPath(fileId);
-        await _deleteBlobIfUnreferenced(
+        await _discardLocalMaterialization(
+          fileId: fileId,
           algo: row.hashAlgo,
           contentHash: row.contentHash,
-          exceptFileId: fileId,
+          includeOrigins: true,
         );
       } else {
         // Drop mapping only — leave custom pin path / CAS bytes on disk.
@@ -339,11 +339,11 @@ class CatalogRepository {
   Future<void> applyTombstone(CatalogFile file) async {
     await upsertFile(file);
     if (file.deletedAt != null) {
-      await clearPinLocalPath(file.fileId);
-      await _deleteBlobIfUnreferenced(
+      await _discardLocalMaterialization(
+        fileId: file.fileId,
         algo: file.hashAlgo,
         contentHash: file.contentHash,
-        exceptFileId: file.fileId,
+        includeOrigins: true,
       );
       await clearBoundToServer(file.fileId);
       final deviceId = await _identity.ensureDeviceId();
@@ -364,23 +364,48 @@ class CatalogRepository {
   /// Drop local materialization for a tombstoned (or any) file without
   /// talking to the server. Catalog row stays.
   Future<void> discardLocalBytes(CatalogFile file) async {
-    await clearPinLocalPath(file.fileId);
-    await _deleteBlobIfUnreferenced(
+    await _discardLocalMaterialization(
+      fileId: file.fileId,
       algo: file.hashAlgo,
       contentHash: file.contentHash,
-      exceptFileId: file.fileId,
+      includeOrigins: true,
     );
-    for (final origin in await originPathsForFileId(file.fileId)) {
+    await clearBoundToServer(file.fileId);
+    final deviceId = await _identity.ensureDeviceId();
+    await _demoteAvailability(file.fileId, deviceId);
+    _log.info('catalog', 'discarded local bytes ${file.fileId}');
+  }
+
+  /// Delete pin/CAS bytes and, when requested, tracked phone-origin paths.
+  Future<void> _discardLocalMaterialization({
+    required String fileId,
+    required String algo,
+    required String contentHash,
+    required bool includeOrigins,
+  }) async {
+    await clearPinLocalPath(fileId);
+    await _deleteBlobIfUnreferenced(
+      algo: algo,
+      contentHash: contentHash,
+      exceptFileId: fileId,
+    );
+    if (!includeOrigins) return;
+    for (final origin in await originPathsForFileId(fileId)) {
       final originFile = File(origin);
       if (await originFile.exists()) {
         await originFile.delete();
         _log.info('catalog', 'discarded origin path $origin');
       }
+      await (_db.update(_db.localTrackedFiles)
+            ..where((t) => t.localPath.equals(origin)))
+          .write(
+        const LocalTrackedFilesCompanion(
+          fileId: Value(null),
+          contentHash: Value(null),
+          ingestStatus: Value('pending'),
+        ),
+      );
     }
-    await clearBoundToServer(file.fileId);
-    final deviceId = await _identity.ensureDeviceId();
-    await _demoteAvailability(file.fileId, deviceId);
-    _log.info('catalog', 'discarded local bytes ${file.fileId}');
   }
 
   /// Opt-in: PC tombstone also deletes this pin's local bytes.

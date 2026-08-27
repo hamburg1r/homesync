@@ -5,9 +5,11 @@
 library;
 
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:homesync_mobile/features/catalog/data/models/catalog_models.dart';
+import 'package:homesync_mobile/features/tracking/data/tracking_models.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
@@ -250,6 +252,91 @@ void main() {
     final removed = await harness.repository.listTombstonedFiles();
     expect(removed, hasLength(1));
     expect(removed.first.hasLocalBytes, isFalse);
+  });
+
+  test('bound tombstone deletes tracked origin path (not only CAS pin)', () async {
+    const payload = 'whatsapp pdf bytes\n';
+    final hash =
+        'aa11bb22cc33dd44ee55ff66778899aa11bb22cc33dd44ee55ff66778899';
+    var step = 0;
+    late Directory waDir;
+
+    harness = await TestCatalogHarness.open(
+      MockClient((request) async {
+        if (request.method == 'POST') return deviceOkResponse();
+        if (request.method == 'PUT' &&
+            request.url.path.contains('/availability/')) {
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          return availabilityOkResponse(
+            fileId: 'f1',
+            mode: body['mode'] as String,
+          );
+        }
+        if (request.method == 'GET' && request.url.path.contains('/blobs/')) {
+          return http.Response(payload, 200);
+        }
+        step += 1;
+        if (step == 1) {
+          return http.Response(
+            '''
+{
+  "next_cursor": "v1:a|f1",
+  "files": [${catalogFileJson(id: 'f1', title: 'doc.pdf', updatedAt: 'a', contentHash: hash, sizeBytes: payload.length)}],
+  "tags": [],
+  "file_tags": [],
+  "paths": [],
+  "availability": []
+}
+''',
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        return http.Response(
+          '''
+{
+  "next_cursor": "v1:b|f1",
+  "files": [${catalogFileJson(id: 'f1', title: 'doc.pdf', updatedAt: 'b', deletedAt: 'b', contentHash: hash, sizeBytes: payload.length)}],
+  "tags": [],
+  "file_tags": [],
+  "paths": [],
+  "availability": []
+}
+''',
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }),
+    );
+
+    waDir = Directory.systemTemp.createTempSync('homesync_wa_pdf_');
+    final origin = File('${waDir.path}/doc.pdf');
+    await origin.writeAsString(payload);
+
+    await harness.sync.sync();
+    await harness.tracking.upsertLocalFile(
+      LocalTrackedFile(
+        localPath: origin.path,
+        fileId: 'f1',
+        contentHash: hash,
+        title: 'doc.pdf',
+        sizeBytes: payload.length,
+        sourceKind: 'whatsapp',
+        seenAt: 't',
+        ingestStatus: IngestStatus.synced,
+      ),
+    );
+    await harness.repository.setBoundToServer('f1', bound: true);
+    expect(await origin.exists(), isTrue);
+
+    await harness.sync.sync();
+    expect(await origin.exists(), isFalse);
+    expect(await harness.repository.listActiveFiles(), isEmpty);
+    final tracked = await harness.tracking.getLocalFile(origin.path);
+    expect(tracked?.fileId, isNull);
+    expect(tracked?.ingestStatus, IngestStatus.pending);
+
+    await waDir.delete(recursive: true);
   });
 
   test('sourceKindLabel covers known kinds', () {
