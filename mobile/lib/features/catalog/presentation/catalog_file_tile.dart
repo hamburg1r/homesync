@@ -90,6 +90,7 @@ class CatalogFileTile extends StatelessWidget {
         showModalBottomSheet<void>(
           context: context,
           isScrollControlled: true,
+          useSafeArea: true,
           builder: (sheetContext) => CatalogFileDetailSheet(
             file: file,
             busy: busy,

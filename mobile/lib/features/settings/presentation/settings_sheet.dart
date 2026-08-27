@@ -1,5 +1,7 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:homesync_mobile/core/widgets/modal_sheet_frame.dart';
+import 'package:homesync_mobile/core/widgets/scroll_to_top.dart';
 import 'package:homesync_mobile/features/catalog/data/models/catalog_models.dart';
 import 'package:homesync_mobile/features/catalog/data/sync/background_ingest_runner.dart';
 import 'package:homesync_mobile/features/settings/data/settings_store.dart';
@@ -69,6 +71,7 @@ class SettingsSheet extends StatefulWidget {
 class _SettingsSheetState extends State<SettingsSheet> {
   late final TextEditingController _url;
   late final TextEditingController _name;
+  late final ScrollController _scrollController;
   String? _urlError;
   List<TrackingRule> _rules = const [];
   bool _loadingRules = true;
@@ -80,6 +83,7 @@ class _SettingsSheetState extends State<SettingsSheet> {
     super.initState();
     _url = TextEditingController(text: widget.settings.baseUrl);
     _name = TextEditingController(text: widget.settings.deviceName);
+    _scrollController = ScrollController();
     _reloadRules();
     _reloadFolderPins();
   }
@@ -88,6 +92,7 @@ class _SettingsSheetState extends State<SettingsSheet> {
   void dispose() {
     _url.dispose();
     _name.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -428,15 +433,15 @@ class _SettingsSheetState extends State<SettingsSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final bottom = MediaQuery.viewInsetsOf(context).bottom;
-    return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(24, 16, 24, 24 + bottom),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
+    return ModalSheetFrame(
+      child: Stack(
+        children: [
+          SingleChildScrollView(
+            controller: _scrollController,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
               SettingsServerSection(
                 urlController: _url,
                 nameController: _name,
@@ -525,7 +530,13 @@ class _SettingsSheetState extends State<SettingsSheet> {
               ),
             ],
           ),
-        ),
+          ),
+          Positioned(
+            right: 0,
+            bottom: 16,
+            child: ScrollToTopFab(controller: _scrollController),
+          ),
+        ],
       ),
     );
   }

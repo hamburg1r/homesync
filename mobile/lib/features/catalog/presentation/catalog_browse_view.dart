@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:homesync_mobile/core/widgets/scroll_to_top.dart';
 import 'package:homesync_mobile/features/catalog/data/models/catalog_models.dart';
 import 'package:homesync_mobile/features/catalog/presentation/catalog_browse_drawer.dart';
 import 'package:homesync_mobile/features/catalog/presentation/catalog_browse_filters.dart';
@@ -439,104 +440,46 @@ class _CatalogBrowseBody extends StatelessWidget {
           onSecondary: onOpenSettings,
         );
       case CatalogViewState.empty:
-        return RefreshIndicator(
-          onRefresh: onRefresh ?? () async {},
-          child: ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            children: [
-              SizedBox(
-                height: MediaQuery.sizeOf(context).height * 0.5,
-                child: CatalogMessagePane(
-                  icon: Icons.folder_open_outlined,
-                  title: 'No files yet',
-                  subtitle: browseMode == BrowseMode.allCatalog
-                      ? 'Index a library on the PC, then pull to refresh. '
-                          'Or add tracking rules in Settings to upload from this phone.'
-                      : browseMode == BrowseMode.removedFromPc
-                          ? 'No soft-deleted files in the local catalog. '
-                              'Remove from PC (or delete on the server) to see them here.'
-                          : 'Nothing in this view. Pull to refresh or change drawer filter.',
-                  actionLabel: 'Sync now',
-                  onAction: onRefresh == null ? null : () => onRefresh!(),
+        return ScrollToTopScope(
+          builder: (controller) => RefreshIndicator(
+            onRefresh: onRefresh ?? () async {},
+            child: ListView(
+              controller: controller,
+              physics: const AlwaysScrollableScrollPhysics(),
+              children: [
+                SizedBox(
+                  height: MediaQuery.sizeOf(context).height * 0.5,
+                  child: CatalogMessagePane(
+                    icon: Icons.folder_open_outlined,
+                    title: 'No files yet',
+                    subtitle: browseMode == BrowseMode.allCatalog
+                        ? 'Index a library on the PC, then pull to refresh. '
+                            'Or add tracking rules in Settings to upload from this phone.'
+                        : browseMode == BrowseMode.removedFromPc
+                            ? 'No soft-deleted files in the local catalog. '
+                                'Remove from PC (or delete on the server) to see them here.'
+                            : 'Nothing in this view. Pull to refresh or change drawer filter.',
+                    actionLabel: 'Sync now',
+                    onAction: onRefresh == null ? null : () => onRefresh!(),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         );
       case CatalogViewState.ready:
       case CatalogViewState.degraded:
         if (!foldersView) {
-          return RefreshIndicator(
-            onRefresh: onRefresh ?? () async {},
-            child: ListView.separated(
-              physics: const AlwaysScrollableScrollPhysics(),
-              itemCount: files.length,
-              separatorBuilder: (_, _) => const Divider(height: 1),
-              itemBuilder: (context, index) {
-                final file = files[index];
-                return CatalogFileTile(
-                  file: file,
-                  busy: busyFileId == file.fileId,
-                  pendingPcRemoval:
-                      pendingDeletionIds.contains(file.fileId),
-                  onPin: onPin,
-                  onUnpin: onUnpin,
-                  onDeleteFromPc: onDeleteFromPc,
-                  onForgetLocal: onForgetLocal,
-                  onBoundToServer: onBoundToServer,
-                  onSetTags: onSetTags,
-                  onTagSuggestions: onTagSuggestions,
-                  onOpen: onOpen,
-                  onResolveLocalPath: onResolveLocalPath,
-                  onCatalogRelativePath: onCatalogRelativePath,
-                  onLoadThumb: onLoadThumb,
-                );
-              },
-            ),
-          );
-        }
-
-        final rows = buildTreeRows(files: files, treePrefix: treePrefix);
-        return RefreshIndicator(
-          onRefresh: onRefresh ?? () async {},
-          child: ListView.separated(
-            physics: const AlwaysScrollableScrollPhysics(),
-            itemCount: rows.length,
-            separatorBuilder: (_, _) => const Divider(height: 1),
-            itemBuilder: (context, index) {
-              final row = rows[index];
-              switch (row) {
-                case CatalogTreeFolderRow(
-                    :final name,
-                    :final prefix,
-                    :final fileCount,
-                    :final pendingCount,
-                    :final hasPending,
-                  ):
-                  return ListTile(
-                    leading: hasPending
-                        ? const SizedBox(
-                            width: 40,
-                            height: 40,
-                            child: Center(
-                              child: SizedBox(
-                                width: 22,
-                                height: 22,
-                                child: CircularProgressIndicator(strokeWidth: 2),
-                              ),
-                            ),
-                          )
-                        : const Icon(Icons.folder_outlined),
-                    title: Text(name),
-                    subtitle: Text(
-                      hasPending
-                          ? '$fileCount files · $pendingCount uploading'
-                          : '$fileCount files',
-                    ),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => onOpenTreePrefix?.call(prefix),
-                  );
-                case CatalogTreeFileRow(:final file):
+          return ScrollToTopScope(
+            builder: (controller) => RefreshIndicator(
+              onRefresh: onRefresh ?? () async {},
+              child: ListView.separated(
+                controller: controller,
+                physics: const AlwaysScrollableScrollPhysics(),
+                itemCount: files.length,
+                separatorBuilder: (_, _) => const Divider(height: 1),
+                itemBuilder: (context, index) {
+                  final file = files[index];
                   return CatalogFileTile(
                     file: file,
                     busy: busyFileId == file.fileId,
@@ -554,8 +497,75 @@ class _CatalogBrowseBody extends StatelessWidget {
                     onCatalogRelativePath: onCatalogRelativePath,
                     onLoadThumb: onLoadThumb,
                   );
-              }
-            },
+                },
+              ),
+            ),
+          );
+        }
+
+        final rows = buildTreeRows(files: files, treePrefix: treePrefix);
+        return ScrollToTopScope(
+          builder: (controller) => RefreshIndicator(
+            onRefresh: onRefresh ?? () async {},
+            child: ListView.separated(
+              controller: controller,
+              physics: const AlwaysScrollableScrollPhysics(),
+              itemCount: rows.length,
+              separatorBuilder: (_, _) => const Divider(height: 1),
+              itemBuilder: (context, index) {
+                final row = rows[index];
+                switch (row) {
+                  case CatalogTreeFolderRow(
+                      :final name,
+                      :final prefix,
+                      :final fileCount,
+                      :final pendingCount,
+                      :final hasPending,
+                    ):
+                    return ListTile(
+                      leading: hasPending
+                          ? const SizedBox(
+                              width: 40,
+                              height: 40,
+                              child: Center(
+                                child: SizedBox(
+                                  width: 22,
+                                  height: 22,
+                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                ),
+                              ),
+                            )
+                          : const Icon(Icons.folder_outlined),
+                      title: Text(name),
+                      subtitle: Text(
+                        hasPending
+                            ? '$fileCount files · $pendingCount uploading'
+                            : '$fileCount files',
+                      ),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => onOpenTreePrefix?.call(prefix),
+                    );
+                  case CatalogTreeFileRow(:final file):
+                    return CatalogFileTile(
+                      file: file,
+                      busy: busyFileId == file.fileId,
+                      pendingPcRemoval:
+                          pendingDeletionIds.contains(file.fileId),
+                      onPin: onPin,
+                      onUnpin: onUnpin,
+                      onDeleteFromPc: onDeleteFromPc,
+                      onForgetLocal: onForgetLocal,
+                      onBoundToServer: onBoundToServer,
+                      onSetTags: onSetTags,
+                      onTagSuggestions: onTagSuggestions,
+                      onOpen: onOpen,
+                      onResolveLocalPath: onResolveLocalPath,
+                      onCatalogRelativePath: onCatalogRelativePath,
+                      onLoadThumb: onLoadThumb,
+                    );
+                }
+              },
+            ),
           ),
         );
     }

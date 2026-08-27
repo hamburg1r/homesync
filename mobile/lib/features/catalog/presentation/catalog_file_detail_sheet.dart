@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:homesync_mobile/core/widgets/modal_sheet_frame.dart';
+import 'package:homesync_mobile/core/widgets/scroll_to_top.dart';
 import 'package:homesync_mobile/features/catalog/data/models/catalog_models.dart';
 import 'package:homesync_mobile/features/catalog/presentation/catalog_format.dart';
 
@@ -45,6 +47,7 @@ class _CatalogFileDetailSheetState extends State<CatalogFileDetailSheet> {
   late List<String> _tags;
   bool _tagsBusy = false;
   final _tagController = TextEditingController();
+  final _scrollController = ScrollController();
   List<String> _suggestions = const [];
 
   bool get _canEditTags =>
@@ -69,6 +72,7 @@ class _CatalogFileDetailSheetState extends State<CatalogFileDetailSheet> {
   @override
   void dispose() {
     _tagController.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -279,15 +283,18 @@ class _CatalogFileDetailSheetState extends State<CatalogFileDetailSheet> {
     final showBoundToggle =
         file.isPinned && !file.isDeleted && widget.onBoundToServer != null;
     final maxHeight = MediaQuery.sizeOf(context).height * 0.9;
-    return SafeArea(
+    return ModalSheetFrame(
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: maxHeight),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+        child: Stack(
+          children: [
+            SingleChildScrollView(
+              controller: _scrollController,
+              padding: const EdgeInsets.fromLTRB(0, 0, 0, 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
               Text(file.displayName, style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 8),
               if (widget.pendingPcRemoval)
@@ -544,8 +551,15 @@ class _CatalogFileDetailSheetState extends State<CatalogFileDetailSheet> {
                     ),
                 ],
               ),
-            ],
-          ),
+                ],
+              ),
+            ),
+            Positioned(
+              right: 0,
+              bottom: 8,
+              child: ScrollToTopFab(controller: _scrollController),
+            ),
+          ],
         ),
       ),
     );

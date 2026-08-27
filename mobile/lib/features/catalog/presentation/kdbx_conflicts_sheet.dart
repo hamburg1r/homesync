@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:homesync_mobile/core/widgets/scroll_to_top.dart';
 import 'package:homesync_mobile/features/catalog/data/models/catalog_models.dart';
 import 'package:homesync_mobile/features/catalog/data/models/kdbx_conflict.dart';
 import 'package:homesync_mobile/features/catalog/presentation/catalog_cubit.dart';
@@ -183,13 +184,21 @@ class _KdbxConflictsSheetState extends State<KdbxConflictsSheet> {
             ),
           );
         }
-        return SafeArea(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 8, 0),
-                child: Row(
+        return Stack(
+          children: [
+            SafeArea(
+              top: false,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      16,
+                      12 + MediaQuery.viewPaddingOf(context).top,
+                      8,
+                      0,
+                    ),
+                    child: Row(
                   children: [
                     Expanded(
                       child: Text(
@@ -268,6 +277,13 @@ class _KdbxConflictsSheetState extends State<KdbxConflictsSheet> {
               ),
             ],
           ),
+            ),
+            Positioned(
+              right: 16,
+              bottom: 16,
+              child: ScrollToTopFab(controller: scrollController),
+            ),
+          ],
         );
       },
     );
@@ -419,36 +435,44 @@ class _KdbxConflictDetailState extends State<_KdbxConflictDetail> {
             '(entry merge needs a single base + incoming pair).';
     final theme = Theme.of(context);
 
-    return SafeArea(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(4, 8, 8, 0),
-            child: Row(
-              children: [
-                IconButton(
-                  onPressed: widget.onBack,
-                  icon: const Icon(Icons.arrow_back),
+    return Stack(
+      children: [
+        SafeArea(
+          top: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  4,
+                  8 + MediaQuery.viewPaddingOf(context).top,
+                  8,
+                  0,
                 ),
-                Expanded(
-                  child: Text(
-                    'Merge vault',
-                    style: theme.textTheme.titleLarge,
-                  ),
-                ),
-                if (widget.busy)
-                  const Padding(
-                    padding: EdgeInsets.only(right: 12),
-                    child: SizedBox(
-                      width: 22,
-                      height: 22,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                child: Row(
+                  children: [
+                    IconButton(
+                      onPressed: widget.onBack,
+                      icon: const Icon(Icons.arrow_back),
                     ),
-                  ),
-              ],
-            ),
-          ),
+                    Expanded(
+                      child: Text(
+                        'Merge vault',
+                        style: theme.textTheme.titleLarge,
+                      ),
+                    ),
+                    if (widget.busy)
+                      const Padding(
+                        padding: EdgeInsets.only(right: 12),
+                        child: SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
             child: Text(
@@ -639,6 +663,13 @@ class _KdbxConflictDetailState extends State<_KdbxConflictDetail> {
           ),
         ],
       ),
+        ),
+        Positioned(
+          right: 16,
+          bottom: 16,
+          child: ScrollToTopFab(controller: widget.scrollController),
+        ),
+      ],
     );
   }
 }

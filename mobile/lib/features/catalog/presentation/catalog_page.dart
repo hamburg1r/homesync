@@ -52,6 +52,7 @@ class _CatalogPageState extends State<CatalogPage> with WidgetsBindingObserver {
     final changed = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       builder: (context) => SettingsSheet(
         settings: widget.settings,
         tracking: getIt<TrackingRepository>(),
@@ -90,6 +91,7 @@ class _CatalogPageState extends State<CatalogPage> with WidgetsBindingObserver {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       builder: (context) => KdbxConflictsSheet(cubit: cubit),
     );
   }
