@@ -59,16 +59,22 @@ class _ScrollToTopFabState extends State<ScrollToTopFab> {
 
   @override
   Widget build(BuildContext context) {
+    // FAB expands to fill loose Stack constraints unless explicitly sized.
+    const size = 40.0;
     return IgnorePointer(
       ignoring: !_visible,
       child: AnimatedOpacity(
         opacity: _visible ? 1 : 0,
         duration: const Duration(milliseconds: 200),
-        child: FloatingActionButton.small(
-          heroTag: null,
-          tooltip: 'Back to top',
-          onPressed: _visible ? _scrollToTop : null,
-          child: const Icon(Icons.arrow_upward),
+        child: SizedBox(
+          width: size,
+          height: size,
+          child: FloatingActionButton.small(
+            heroTag: null,
+            tooltip: 'Back to top',
+            onPressed: _visible ? _scrollToTop : null,
+            child: const Icon(Icons.arrow_upward),
+          ),
         ),
       ),
     );
@@ -103,11 +109,11 @@ class _ScrollToTopScopeState extends State<ScrollToTopScope> {
   Widget build(BuildContext context) {
     return Stack(
       fit: StackFit.expand,
-      alignment: Alignment.bottomRight,
       children: [
         widget.builder(_controller),
-        Padding(
-          padding: widget.fabPadding,
+        Positioned(
+          right: widget.fabPadding.right,
+          bottom: widget.fabPadding.bottom,
           child: ScrollToTopFab(controller: _controller),
         ),
       ],
