@@ -332,9 +332,8 @@ void main() {
     await harness.sync.sync();
     expect(await origin.exists(), isFalse);
     expect(await harness.repository.listActiveFiles(), isEmpty);
-    final tracked = await harness.tracking.getLocalFile(origin.path);
-    expect(tracked?.fileId, isNull);
-    expect(tracked?.ingestStatus, IngestStatus.pending);
+    expect(await harness.tracking.getLocalFile(origin.path), isNull);
+    expect(await harness.tracking.listNeedingIngest(), isEmpty);
 
     await waDir.delete(recursive: true);
   });

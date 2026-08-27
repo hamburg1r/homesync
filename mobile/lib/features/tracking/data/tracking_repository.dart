@@ -386,6 +386,13 @@ class TrackingRepository {
     );
   }
 
+  /// Remove a phone-origin index row (e.g. after bound tombstone deleted the file).
+  Future<void> deleteLocalTracked(String localPath) async {
+    await (_db.delete(_db.localTrackedFiles)
+          ..where((t) => t.localPath.equals(localPath)))
+        .go();
+  }
+
   Future<void> clearScanResults() async {
     await _db.delete(_db.localTrackedFiles).go();
   }

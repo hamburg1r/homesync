@@ -396,15 +396,9 @@ class CatalogRepository {
         await originFile.delete();
         _log.info('catalog', 'discarded origin path $origin');
       }
-      await (_db.update(_db.localTrackedFiles)
+      await (_db.delete(_db.localTrackedFiles)
             ..where((t) => t.localPath.equals(origin)))
-          .write(
-        const LocalTrackedFilesCompanion(
-          fileId: Value(null),
-          contentHash: Value(null),
-          ingestStatus: Value('pending'),
-        ),
-      );
+          .go();
     }
   }
 

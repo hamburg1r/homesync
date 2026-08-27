@@ -46,6 +46,8 @@ class DeviceScanner {
       return const ScanResult(seen: 0, tracked: 0, ingested: 0);
     }
 
+    await pruneStaleIngestTargets();
+
     onProgress?.call(
       const IngestFileProgress(
         title: 'device storage',
@@ -318,11 +320,38 @@ class DeviceScanner {
     return ScanResult(seen: seen, tracked: tracked, ingested: ingested);
   }
 
+  /// Drop ingest queue rows and tracked index rows whose source file is gone.
+  ///
+  /// Typical after a bound tombstone deletes the WhatsApp/media origin path.
+  Future<int> pruneStaleIngestTargets() async {
+    var pruned = 0;
+    for (final item in await ingest.queue.list()) {
+      final path = item.sourcePath;
+      if (path == null || path.isEmpty) continue;
+      if (!await File(path).exists()) {
+        await ingest.queue.remove(item.id);
+        await repository.deleteLocalTracked(path);
+        pruned++;
+      }
+    }
+    for (final row in await repository.listNeedingIngest()) {
+      if (!await File(row.localPath).exists()) {
+        await repository.deleteLocalTracked(row.localPath);
+        pruned++;
+      }
+    }
+    if (pruned > 0) {
+      log.info('tracking', 'pruned $pruned stale ingest target(s)');
+    }
+    return pruned;
+  }
+
   /// Pending tracked files that are not already in the durable ingest queue.
   ///
   /// Used to hand path+metadata to the FG task isolate (hash runs there so
   /// backgrounding the UI does not pause prepare).
   Future<List<LocalTrackedFile>> listPendingNotQueued() async {
+    await pruneStaleIngestTargets();
     final pending = await repository.listNeedingIngest();
     if (pending.isEmpty) return const [];
     final queuedPaths = {
@@ -337,6 +366,7 @@ class DeviceScanner {
 
   /// Hash pending/failed tracked files into the durable ingest queue (no upload).
   Future<int> enqueuePending({IngestProgressCallback? onProgress}) async {
+    await pruneStaleIngestTargets();
     final rules =
         (await repository.listRules()).where((r) => r.enabled).toList();
     final byId = indexTrackingRules(rules);
@@ -425,7 +455,11 @@ class DeviceScanner {
         }
       } catch (e) {
         log.warn('tracking', 'enqueue failed ${row.localPath}: $e');
-        await repository.markFailed(row.localPath);
+        if (!await File(row.localPath).exists()) {
+          await repository.deleteLocalTracked(row.localPath);
+        } else {
+          await repository.markFailed(row.localPath);
+        }
       }
     }
     return enqueued;
@@ -433,6 +467,7 @@ class DeviceScanner {
 
   /// Upload pending/failed tracked files (and leave durable queue flush to caller).
   Future<int> ingestPending({IngestProgressCallback? onProgress}) async {
+    await pruneStaleIngestTargets();
     final rules =
         (await repository.listRules()).where((r) => r.enabled).toList();
     final byId = indexTrackingRules(rules);
@@ -493,7 +528,11 @@ class DeviceScanner {
         }
       } catch (e) {
         log.warn('tracking', 'ingest failed ${row.localPath}: $e');
-        await repository.markFailed(row.localPath);
+        if (!await File(row.localPath).exists()) {
+          await repository.deleteLocalTracked(row.localPath);
+        } else {
+          await repository.markFailed(row.localPath);
+        }
       }
     }
     return ingested;

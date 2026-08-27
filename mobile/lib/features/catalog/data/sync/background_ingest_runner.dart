@@ -582,7 +582,7 @@ class BackgroundIngestRunner {
           'ingest',
           'flush failed for ${map['id']}: ${map['message']}',
         );
-        _commitChain = _commitChain.then((_) => _commitItemHashed(map));
+        _commitChain = _commitChain.then((_) => _commitItemErr(map));
       case 'done':
       case 'error':
         if (map['type'] == 'error') {
@@ -601,6 +601,26 @@ class BackgroundIngestRunner {
         if (_persistentMode && _policySyncEnabled && _inFlight == null) {
           unawaited(kick());
         }
+    }
+  }
+
+  Future<void> _commitItemErr(Map<String, dynamic> map) async {
+    final message = map['message'] as String? ?? '';
+    final id = map['id'] as String?;
+    final path = map['source_path'] as String?;
+    if (message.contains('file missing') &&
+        path != null &&
+        path.isNotEmpty) {
+      await scanner.repository.deleteLocalTracked(path);
+      if (id != null) {
+        await ingest.queue.remove(id);
+      } else {
+        await ingest.queue.removeBySourcePaths([path]);
+      }
+      return;
+    }
+    if (path != null && path.isNotEmpty) {
+      await scanner.repository.markFailed(path);
     }
   }
 
@@ -807,6 +827,8 @@ class BackgroundIngestRunner {
         ),
       );
 
+      await scanner.pruneStaleIngestTargets();
+
       // Fast Drift/prefs read only — hashing happens in the task isolate.
       final queued = await ingest.queue.list();
       final pending = await _pendingHashJobs();
@@ -870,8 +892,11 @@ class BackgroundIngestRunner {
     final out = <IngestQueueItem>[];
     for (final row in rows) {
       final source = File(row.localPath);
-      final reuse = await source.exists() &&
-          row.contentHash != null &&
+      if (!await source.exists()) {
+        await scanner.repository.deleteLocalTracked(row.localPath);
+        continue;
+      }
+      final reuse = row.contentHash != null &&
           row.contentHash!.isNotEmpty &&
           row.mtimeMs != null &&
           (await source.stat()).size == row.sizeBytes &&
@@ -919,6 +944,7 @@ class BackgroundIngestRunner {
     Future<void> Function()? onFinished,
   }) async {
     try {
+      await scanner.pruneStaleIngestTargets();
       void report(IngestFileProgress p) => onProgress?.call(p);
       final flushed = await ingest.flushPending(onProgress: report);
       final ingested = await scanner.ingestPending(onProgress: report);

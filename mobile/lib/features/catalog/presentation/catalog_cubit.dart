@@ -371,6 +371,7 @@ class CatalogCubit extends Cubit<CatalogState> {
           ];
         }
       case BrowseMode.group:
+        await scanner.pruneStaleIngestTargets();
         final ids = await tracking.groupRuleIds(state.groupRuleId);
         if (browseEpoch != _browseEpoch || isClosed) return;
         final locals = await tracking.listLocalFiles(ruleIds: ids);
@@ -400,6 +401,7 @@ class CatalogCubit extends Cubit<CatalogState> {
           files = _withStrippedCommonPrefix(files);
         }
       case BrowseMode.trackedOnDevice:
+        await scanner.pruneStaleIngestTargets();
         files = await _localsToCatalogFiles(await tracking.listTracked());
         if (browseEpoch != _browseEpoch || isClosed) return;
         files = _withStrippedCommonPrefix(files);
