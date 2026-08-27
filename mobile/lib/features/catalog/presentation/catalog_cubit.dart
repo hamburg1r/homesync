@@ -101,6 +101,7 @@ class CatalogCubit extends Cubit<CatalogState> {
         unawaited(_emitBrowseList());
       }
     }
+    unawaited(applyBackgroundPolicy());
   }
 
   Future<void> start() async {
@@ -120,7 +121,17 @@ class CatalogCubit extends Cubit<CatalogState> {
     }
     // Paint the local mirror immediately — sync/scan continues after first paint.
     await _hydrateLocalCatalog();
+    await applyBackgroundPolicy(promptBattery: true);
     await refresh(showSpinnerWhenEmpty: state.files.isEmpty);
+  }
+
+  /// Start/stop the Android FG service according to Settings.
+  Future<void> applyBackgroundPolicy({bool promptBattery = false}) async {
+    await backgroundIngest.applyBackgroundPolicy(
+      syncEnabled: settings.syncEnabled,
+      alwaysOn: settings.backgroundAlwaysOn,
+      promptBattery: promptBattery,
+    );
   }
 
   /// Load SQLite catalog into UI without waiting for network.
@@ -765,6 +776,7 @@ class CatalogCubit extends Cubit<CatalogState> {
   /// Resume durable uploads after the app returns to the foreground.
   Future<void> onAppResumed() async {
     if (!settings.syncEnabled || isClosed) return;
+    await applyBackgroundPolicy();
     await flushDeletionOutbox();
     await backgroundIngest.recoverAfterResume();
     _kickBackgroundIngest();

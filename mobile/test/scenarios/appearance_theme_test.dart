@@ -44,6 +44,17 @@ void main() {
       expect(reopened.useDynamicColor, isFalse);
       expect(reopened.themeMode, ThemeMode.system);
     });
+
+    test('defaults background always-on when sync is enabled', () {
+      expect(settings.backgroundAlwaysOn, isTrue);
+    });
+
+    test('persists background always-on toggle', () async {
+      await settings.setBackgroundAlwaysOn(false);
+      expect(settings.backgroundAlwaysOn, isFalse);
+      final reopened = await SettingsStore.open(AppLog());
+      expect(reopened.backgroundAlwaysOn, isFalse);
+    });
   });
 
   group('homesyncThemes', () {

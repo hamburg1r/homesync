@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:homesync_mobile/app/injection.dart';
 import 'package:homesync_mobile/features/catalog/data/models/catalog_models.dart';
+import 'package:homesync_mobile/features/catalog/data/sync/background_ingest_runner.dart';
 import 'package:homesync_mobile/features/catalog/data/sync/ingest_service.dart';
 import 'package:homesync_mobile/features/catalog/presentation/catalog_browse_view.dart';
 import 'package:homesync_mobile/features/catalog/presentation/catalog_cubit.dart';
@@ -74,6 +75,9 @@ class _CatalogPageState extends State<CatalogPage> with WidgetsBindingObserver {
         onListDevices: cubit.listServerDevices,
         onReclaimDevice: cubit.reclaimDeviceId,
         onResetDevice: cubit.resetDeviceId,
+        backgroundIngest: getIt<BackgroundIngestRunner>(),
+        onBackgroundPolicyChanged: ({required promptBattery}) =>
+            cubit.applyBackgroundPolicy(promptBattery: promptBattery),
       ),
     );
     if (changed == true) {

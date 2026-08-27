@@ -33,7 +33,9 @@ class HomesyncIngestTaskHandler extends TaskHandler {
   Future<void> onStart(DateTime timestamp, TaskStarter starter) async {}
 
   @override
-  void onRepeatEvent(DateTime timestamp) {}
+  void onRepeatEvent(DateTime timestamp) {
+    FlutterForegroundTask.sendDataToMain({'type': 'periodic_wake'});
+  }
 
   @override
   Future<void> onDestroy(DateTime timestamp, bool isTimeout) async {
@@ -134,9 +136,7 @@ class HomesyncIngestTaskHandler extends TaskHandler {
     } finally {
       _batchRunning = false;
       api.close();
-      try {
-        await FlutterForegroundTask.stopService();
-      } catch (_) {}
+      // Main isolate stops the service when not in 24/7 mode.
     }
   }
 
@@ -340,8 +340,12 @@ class HomesyncIngestTaskHandler extends TaskHandler {
 }
 
 /// Configure notification / FG options once at app start.
-void initBackgroundIngestService() {
+void initBackgroundIngestService({bool alwaysOn = true}) {
   FlutterForegroundTask.initCommunicationPort();
+  _initForegroundTaskOptions(alwaysOn: alwaysOn);
+}
+
+void _initForegroundTaskOptions({required bool alwaysOn}) {
   FlutterForegroundTask.init(
     androidNotificationOptions: AndroidNotificationOptions(
       channelId: 'homesync_ingest',
@@ -353,13 +357,15 @@ void initBackgroundIngestService() {
       showNotification: false,
     ),
     foregroundTaskOptions: ForegroundTaskOptions(
-      eventAction: ForegroundTaskEventAction.nothing(),
-      autoRunOnBoot: false,
-      autoRunOnMyPackageReplaced: false,
+      eventAction: alwaysOn
+          ? ForegroundTaskEventAction.repeat(5 * 60 * 1000)
+          : ForegroundTaskEventAction.nothing(),
+      autoRunOnBoot: alwaysOn,
+      autoRunOnMyPackageReplaced: alwaysOn,
       allowWakeLock: true,
       allowWifiLock: true,
       allowAutoRestart: true,
-      // Keep hash/upload alive after Home; we stopService when the batch ends.
+      // Keep hash/upload alive after Home; idle 24/7 mode keeps the service up.
       stopWithTask: false,
     ),
   );
@@ -391,6 +397,9 @@ class BackgroundIngestRunner {
   Completer<void>? _taskDone;
   /// True after work was handed to the task isolate.
   bool _waitingOnTaskIsolate = false;
+  /// Syncthing-style persistent FG service (survives batch end + reboot).
+  bool _persistentMode = false;
+  bool _policySyncEnabled = true;
   IngestProgressCallback? _onProgress;
   Future<void> Function()? _onFinished;
   Map<String, IngestQueueItem> _jobsById = {};
@@ -399,6 +408,105 @@ class BackgroundIngestRunner {
   String? _lastNotificationText;
 
   bool get isRunning => _inFlight != null;
+
+  bool get persistentMode => _persistentMode;
+
+  /// Whether Android battery optimization is disabled for Homesync.
+  Future<bool> isBatteryOptimizationIgnored() async {
+    if (!Platform.isAndroid) return true;
+    try {
+      return await FlutterForegroundTask.isIgnoringBatteryOptimizations;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Opens system battery-optimization settings for this app.
+  Future<bool> openBatteryOptimizationSettings() async {
+    if (!Platform.isAndroid) return false;
+    try {
+      return await FlutterForegroundTask.openIgnoreBatteryOptimizationSettings();
+    } catch (e) {
+      log.warn('ingest', 'open battery settings failed: $e');
+      return false;
+    }
+  }
+
+  /// Shows the one-shot "allow ignore battery optimizations" dialog.
+  Future<bool> requestBatteryOptimizationExemption() async {
+    if (!Platform.isAndroid) return true;
+    try {
+      if (await FlutterForegroundTask.isIgnoringBatteryOptimizations) {
+        return true;
+      }
+      return await FlutterForegroundTask.requestIgnoreBatteryOptimization();
+    } catch (e) {
+      log.warn('ingest', 'battery optimization request failed: $e');
+      return false;
+    }
+  }
+
+  /// Apply 24/7 background policy from Settings (sync toggle + always-on).
+  Future<void> applyBackgroundPolicy({
+    required bool syncEnabled,
+    required bool alwaysOn,
+    bool promptBattery = false,
+  }) async {
+    if (!Platform.isAndroid) return;
+    _policySyncEnabled = syncEnabled;
+    _persistentMode = syncEnabled && alwaysOn;
+    _initForegroundTaskOptions(alwaysOn: _persistentMode);
+
+    if (!syncEnabled || !alwaysOn) {
+      await _stopIdleService();
+      return;
+    }
+
+    await _requestNotificationPermission();
+    if (promptBattery) {
+      await requestBatteryOptimizationExemption();
+    }
+    await ensureKeepAlive(idle: true);
+    if (_inFlight == null) {
+      unawaited(kick());
+    }
+  }
+
+  Future<void> _stopIdleService() async {
+    if (_inFlight != null) return;
+    try {
+      if (await FlutterForegroundTask.isRunningService) {
+        await FlutterForegroundTask.stopService();
+      }
+    } catch (e) {
+      log.warn('ingest', 'stop idle FG service failed: $e');
+    }
+  }
+
+  Future<void> _onBatchFinished() async {
+    if (!Platform.isAndroid) return;
+    if (_persistentMode && _policySyncEnabled) {
+      _lastNotificationText = null;
+      try {
+        if (await FlutterForegroundTask.isRunningService) {
+          await FlutterForegroundTask.updateService(
+            notificationTitle: 'Homesync running',
+            notificationText: 'Watching for uploads…',
+          );
+        }
+      } catch (e) {
+        log.warn('ingest', 'idle notification update failed: $e');
+      }
+      return;
+    }
+    try {
+      if (await FlutterForegroundTask.isRunningService) {
+        await FlutterForegroundTask.stopService();
+      }
+    } catch (e) {
+      log.warn('ingest', 'stop FG service after batch failed: $e');
+    }
+  }
 
   /// Mirror prepare/hash/upload progress into the FG notification text.
   Future<void> updateKeepAliveProgress(IngestFileProgress p) async {
@@ -483,10 +591,15 @@ class BackgroundIngestRunner {
         final c = _taskDone;
         if (c != null && !c.isCompleted) {
           unawaited(
-            _commitChain.whenComplete(() {
+            _commitChain.whenComplete(() async {
+              await _onBatchFinished();
               if (!c.isCompleted) c.complete();
             }),
           );
+        }
+      case 'periodic_wake':
+        if (_persistentMode && _policySyncEnabled && _inFlight == null) {
+          unawaited(kick());
         }
     }
   }
@@ -613,16 +726,16 @@ class BackgroundIngestRunner {
   }
 
   /// Start the Android FG keep-alive while still in the foreground.
-  Future<void> ensureKeepAlive() async {
+  Future<void> ensureKeepAlive({bool idle = false}) async {
     if (!Platform.isAndroid) return;
     await _requestNotificationPermission();
-    await _requestBatteryOptimizationExemption();
     if (await FlutterForegroundTask.isRunningService) return;
     final result = await FlutterForegroundTask.startService(
       serviceId: 1101,
       serviceTypes: const [ForegroundServiceTypes.dataSync],
-      notificationTitle: 'Homesync syncing',
-      notificationText: 'Preparing uploads…',
+      notificationTitle: idle ? 'Homesync running' : 'Homesync syncing',
+      notificationText:
+          idle ? 'Watching for uploads…' : 'Preparing uploads…',
       callback: homesyncIngestTaskCallback,
     );
     if (result is ServiceRequestFailure) {
@@ -700,6 +813,7 @@ class BackgroundIngestRunner {
       if (queued.isEmpty && pending.isEmpty) {
         log.info('ingest', 'task-isolate: nothing to upload');
         if (!(_taskDone?.isCompleted ?? true)) {
+          await _onBatchFinished();
           _taskDone!.complete();
         }
         return;
@@ -830,15 +944,6 @@ class BackgroundIngestRunner {
       }
     } catch (e) {
       log.warn('ingest', 'notification permission request failed: $e');
-    }
-  }
-
-  Future<void> _requestBatteryOptimizationExemption() async {
-    try {
-      if (await FlutterForegroundTask.isIgnoringBatteryOptimizations) return;
-      await FlutterForegroundTask.requestIgnoreBatteryOptimization();
-    } catch (e) {
-      log.warn('ingest', 'battery optimization request failed: $e');
     }
   }
 }

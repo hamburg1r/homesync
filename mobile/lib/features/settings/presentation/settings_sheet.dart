@@ -1,6 +1,7 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:homesync_mobile/features/catalog/data/models/catalog_models.dart';
+import 'package:homesync_mobile/features/catalog/data/sync/background_ingest_runner.dart';
 import 'package:homesync_mobile/features/settings/data/settings_store.dart';
 import 'package:homesync_mobile/features/settings/presentation/add_folder_pin_dialog.dart';
 import 'package:homesync_mobile/features/settings/presentation/add_tracking_rule_dialog.dart';
@@ -11,6 +12,7 @@ import 'package:homesync_mobile/features/settings/presentation/settings_appearan
 import 'package:homesync_mobile/features/settings/presentation/settings_downloads_section.dart';
 import 'package:homesync_mobile/features/settings/presentation/settings_folder_pin_section.dart';
 import 'package:homesync_mobile/features/settings/presentation/settings_server_section.dart';
+import 'package:homesync_mobile/features/settings/presentation/settings_background_section.dart';
 import 'package:homesync_mobile/features/settings/presentation/settings_sync_section.dart';
 import 'package:homesync_mobile/features/settings/presentation/settings_tracking_section.dart';
 import 'package:homesync_mobile/features/settings/presentation/tracking_rule_draft.dart';
@@ -35,6 +37,8 @@ class SettingsSheet extends StatefulWidget {
     this.onListDevices,
     this.onReclaimDevice,
     this.onResetDevice,
+    this.backgroundIngest,
+    this.onBackgroundPolicyChanged,
   });
 
   final SettingsStore settings;
@@ -54,6 +58,9 @@ class SettingsSheet extends StatefulWidget {
   final Future<List<DeviceInfo>> Function()? onListDevices;
   final Future<String?> Function(String deviceId)? onReclaimDevice;
   final Future<String?> Function()? onResetDevice;
+  final BackgroundIngestRunner? backgroundIngest;
+  final Future<void> Function({required bool promptBattery})?
+      onBackgroundPolicyChanged;
 
   @override
   State<SettingsSheet> createState() => _SettingsSheetState();
@@ -453,8 +460,33 @@ class _SettingsSheetState extends State<SettingsSheet> {
                 listenable: widget.settings,
                 builder: (context, _) => SettingsSyncSection(
                   settings: widget.settings,
+                  onSyncEnabledChanged: (value) async {
+                    if (value &&
+                        widget.backgroundIngest != null &&
+                        widget.onBackgroundPolicyChanged != null) {
+                      await widget.onBackgroundPolicyChanged!(
+                        promptBattery: true,
+                      );
+                    } else if (!value &&
+                        widget.onBackgroundPolicyChanged != null) {
+                      await widget.onBackgroundPolicyChanged!(
+                        promptBattery: false,
+                      );
+                    }
+                  },
                 ),
               ),
+              if (widget.backgroundIngest != null) ...[
+                const Divider(height: 32),
+                ListenableBuilder(
+                  listenable: widget.settings,
+                  builder: (context, _) => SettingsBackgroundSection(
+                    settings: widget.settings,
+                    backgroundIngest: widget.backgroundIngest!,
+                    onPolicyChanged: widget.onBackgroundPolicyChanged,
+                  ),
+                ),
+              ],
               const Divider(height: 32),
               SettingsDownloadsSection(
                 settings: widget.settings,

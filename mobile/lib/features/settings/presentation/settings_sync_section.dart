@@ -2,9 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:homesync_mobile/features/settings/data/settings_store.dart';
 
 class SettingsSyncSection extends StatelessWidget {
-  const SettingsSyncSection({super.key, required this.settings});
+  const SettingsSyncSection({
+    super.key,
+    required this.settings,
+    this.onSyncEnabledChanged,
+  });
 
   final SettingsStore settings;
+  final Future<void> Function(bool value)? onSyncEnabledChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -20,7 +25,10 @@ class SettingsSyncSection extends StatelessWidget {
             'Catalog delta + tracking uploads. Off = browse local only.',
           ),
           value: settings.syncEnabled,
-          onChanged: (value) => settings.setSyncEnabled(value),
+          onChanged: (value) async {
+            await settings.setSyncEnabled(value);
+            await onSyncEnabledChanged?.call(value);
+          },
         ),
       ],
     );

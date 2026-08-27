@@ -26,6 +26,7 @@ class SettingsStore extends ChangeNotifier {
   static const _kThemeMode = 'theme_mode';
   static const _kUseDynamicColor = 'use_dynamic_color';
   static const _kSyncEnabled = 'sync_enabled';
+  static const _kBackgroundAlwaysOn = 'background_always_on';
   static const _kPinDestinationDir = 'pin_destination_dir';
   static const _kFoldersView = 'browse_folders_view';
 
@@ -110,6 +111,16 @@ class SettingsStore extends ChangeNotifier {
   Future<void> setSyncEnabled(bool value) async {
     await _prefs.setBool(_kSyncEnabled, value);
     _log.info('settings', 'sync_enabled set to $value');
+    notifyListeners();
+  }
+
+  /// Keep a foreground service running (Syncthing-style) while sync is on.
+  bool get backgroundAlwaysOn =>
+      _prefs.getBool(_kBackgroundAlwaysOn) ?? true;
+
+  Future<void> setBackgroundAlwaysOn(bool value) async {
+    await _prefs.setBool(_kBackgroundAlwaysOn, value);
+    _log.info('settings', 'background_always_on set to $value');
     notifyListeners();
   }
 
