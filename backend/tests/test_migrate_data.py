@@ -91,6 +91,59 @@ def test_migrate_same_path_refused(tmp_path: Path) -> None:
         migrate_data(source=src, dest=src, write_config=False)
 
 
+def test_migrate_copies_data_root_secrets(tmp_path: Path) -> None:
+    src = tmp_path / "old"
+    dst = tmp_path / "new"
+    _seed_store(src)
+    (src / "kdbx_secrets.json").write_text('{"a": "b"}\n', encoding="utf-8")
+
+    result = migrate_data(source=src, dest=dst, write_config=False)
+
+    assert not result.legacy_secrets_copied
+    assert (dst / "kdbx_secrets.json").read_text(encoding="utf-8") == '{"a": "b"}\n'
+
+
+def test_migrate_brings_legacy_config_adjacent_secrets(tmp_path: Path) -> None:
+    src = tmp_path / "old"
+    dst = tmp_path / "new"
+    cfg = tmp_path / "cfg" / "config.toml"
+    cfg.parent.mkdir()
+    cfg.write_text('data_dir = "ignored"\n', encoding="utf-8")
+    legacy = cfg.parent / "kdbx_secrets.json"
+    legacy.write_text('{"fid": "pw"}\n', encoding="utf-8")
+    _seed_store(src)
+
+    result = migrate_data(
+        source=src,
+        dest=dst,
+        write_config=False,
+        config_file=cfg,
+    )
+
+    assert result.legacy_secrets_copied
+    assert (dst / "kdbx_secrets.json").read_text(encoding="utf-8") == '{"fid": "pw"}\n'
+
+
+def test_migrate_prefers_existing_dest_secrets_over_legacy(tmp_path: Path) -> None:
+    src = tmp_path / "old"
+    dst = tmp_path / "new"
+    cfg = tmp_path / "cfg" / "config.toml"
+    cfg.parent.mkdir()
+    (cfg.parent / "kdbx_secrets.json").write_text('{"legacy": "x"}\n', encoding="utf-8")
+    _seed_store(src)
+    (src / "kdbx_secrets.json").write_text('{"data": "y"}\n', encoding="utf-8")
+
+    result = migrate_data(
+        source=src,
+        dest=dst,
+        write_config=False,
+        config_file=cfg,
+    )
+
+    assert not result.legacy_secrets_copied
+    assert (dst / "kdbx_secrets.json").read_text(encoding="utf-8") == '{"data": "y"}\n'
+
+
 def test_migrate_cli_exit_codes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

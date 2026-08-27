@@ -15,6 +15,7 @@ from homesync_server.config import (
     ensure_data_dirs,
     write_data_dir,
 )
+from homesync_server.kdbx.secrets import SECRETS_FILENAME
 
 logger = logging.getLogger(__name__)
 
@@ -30,10 +31,41 @@ class MigrateResult:
     config_written: Path | None
     source_deleted: bool
     empty_source: bool
+    legacy_secrets_copied: bool = False
 
 
 def _is_nonempty_dir(path: Path) -> bool:
     return path.is_dir() and any(path.iterdir())
+
+
+def _config_adjacent_secrets(config_file: Path | None = None) -> Path:
+    cfg = (config_file if config_file is not None else config_path()).expanduser().resolve()
+    return cfg.parent / SECRETS_FILENAME
+
+
+def _bring_legacy_kdbx_secrets(
+    dst: Path, *, config_file: Path | None = None
+) -> bool:
+    """Copy config-adjacent secrets into ``dst`` when the data root has none.
+
+    Secrets already under the source data root travel with ``copytree``. This
+    only covers the old ``~/.config/homesync/kdbx_secrets.json`` layout.
+    """
+    dest_secrets = dst / SECRETS_FILENAME
+    if dest_secrets.is_file():
+        return False
+    legacy = _config_adjacent_secrets(config_file)
+    if not legacy.is_file():
+        return False
+    if legacy.resolve() == dest_secrets.resolve():
+        return False
+    logger.info("copying legacy kdbx secrets %s -> %s", legacy, dest_secrets)
+    shutil.copy2(legacy, dest_secrets)
+    try:
+        dest_secrets.chmod(0o600)
+    except OSError:
+        pass
+    return True
 
 
 def migrate_data(
@@ -89,6 +121,7 @@ def migrate_data(
         )
 
     ensure_data_dirs(dst)
+    legacy_secrets_copied = _bring_legacy_kdbx_secrets(dst, config_file=config_file)
 
     cfg_written: Path | None = None
     if write_config:
@@ -107,6 +140,7 @@ def migrate_data(
         config_written=cfg_written,
         source_deleted=source_deleted,
         empty_source=empty_source,
+        legacy_secrets_copied=legacy_secrets_copied,
     )
 
 
@@ -114,8 +148,10 @@ def main_migrate(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="homesync-migrate-data",
         description=(
-            "Copy the Homesync managed data root (catalog + blobs) to another path "
-            "and point config.toml at it. Stop homesync-server before migrating."
+            "Copy the Homesync managed data root (catalog + blobs + kdbx_secrets.json) "
+            "to another path and point config.toml at it. Also picks up a legacy "
+            "config-adjacent kdbx_secrets.json when the destination has none. "
+            "Stop homesync-server before migrating."
         ),
     )
     parser.add_argument(
@@ -178,6 +214,11 @@ def main_migrate(argv: list[str] | None = None) -> int:
         return 1
 
     logger.info("migrated: %s -> %s", result.source, result.dest)
+    if result.legacy_secrets_copied:
+        logger.info(
+            "copied legacy config-adjacent kdbx_secrets.json into %s",
+            result.dest / SECRETS_FILENAME,
+        )
     if result.config_written:
         logger.info("config updated: %s", result.config_written)
     if result.source_deleted:

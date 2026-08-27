@@ -86,7 +86,7 @@ in
 		dataDir = mkOption {
 			type = types.str;
 			default = "/var/lib/homesync";
-			description = "Managed store (catalog.sqlite, blobs/, thumbs/, quarantine/). Sets HOMESYNC_DATA.";
+			description = "Managed store (catalog.sqlite, blobs/, thumbs/, quarantine/, kdbx_secrets.json). Sets HOMESYNC_DATA.";
 		};
 
 		configPath = mkOption {
@@ -97,8 +97,13 @@ in
 
 		kdbxSecretsPath = mkOption {
 			type = types.str;
-			default = "/var/lib/homesync/kdbx_secrets.json";
-			description = "KeePass unlock secrets JSON (mode 0600; not in catalog SQLite).";
+			default = "${cfg.dataDir}/kdbx_secrets.json";
+			defaultText = lib.literalExpression ''"''${config.services.homesync.dataDir}/kdbx_secrets.json"'';
+			description = ''
+				KeePass unlock secrets JSON (writable runtime state under the data dir,
+				mode 0600; not in catalog SQLite). Default follows dataDir; override only
+				if secrets must live elsewhere. Sets HOMESYNC_KDBX_SECRETS.
+			'';
 		};
 
 		host = mkOption {

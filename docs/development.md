@@ -194,11 +194,14 @@ uv run homesync-migrate-data --to /mnt/your-hdd/homesync
 # Optional: --from ~/.local/share/homesync --delete-source --force
 ```
 
+`homesync-migrate-data` copies the whole data root (including `kdbx_secrets.json` once secrets live there). If only a legacy `~/.config/homesync/kdbx_secrets.json` exists and the destination has none, it copies that file into the new data root as well.
+
 Layout under the resolved data root:
 
 ```text
 <data_root>/
   catalog.sqlite
+  kdbx_secrets.json                   # KeePass unlock secrets (0600); $HOMESYNC_KDBX_SECRETS overrides
   blobs/<algo>/<hh>/<hh>/<fullhash>   # see docs/architecture.md
   thumbs/
   quarantine/                         # integrity rejects only
@@ -285,7 +288,7 @@ inputs.homesync.url = "git+file:///home/you/repo/homesync"; # or github:…
 }
 ```
 
-Then `nixos-rebuild switch`. Daemon: `systemctl status homesync`. Index once: `systemctl start homesync-index`. Catalog client: `homesync init && homesync ls` (talks to the daemon on localhost). Host tools (`homesync-index`, `homesync-gc`, `homesync-migrate-data`) are on PATH; they need the same `HOMESYNC_DATA` (the unit sets it). Example: `sudo -u homesync homesync-index --root /home/you/Pictures`.
+Then `nixos-rebuild switch`. Daemon: `systemctl status homesync`. Index once: `systemctl start homesync-index`. Catalog client: `homesync init && homesync ls` (talks to the daemon on localhost). Host tools (`homesync-index`, `homesync-gc`, `homesync-migrate-data`) are on PATH; they need the same `HOMESYNC_DATA` (the unit sets it). Example: `sudo -u homesync homesync-index --root /home/you/Pictures`. KeePass unlock secrets default to `$dataDir/kdbx_secrets.json` (writable runtime state; `services.homesync.kdbxSecretsPath` / `HOMESYNC_KDBX_SECRETS` to override).
 
 Move an existing store onto the service data dir with `homesync-migrate-data` **before** starting the unit, or set `services.homesync.dataDir` to the current path.
 

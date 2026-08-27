@@ -110,6 +110,7 @@ WhatsApp restore flow is a **required** motivating example—see `docs/sync-prot
 ```text
 $data_root/   # managed store (catalog + blobs), not library roots
   catalog.sqlite
+  kdbx_secrets.json         # KeePass unlock secrets (mode 0600); override with $HOMESYNC_KDBX_SECRETS
   blobs/
     <algo>/                 # e.g. blake3 (matches /v1/blobs/{algo}/{hash})
       ab/                   # hash[0:2]
@@ -123,7 +124,7 @@ $data_root/   # managed store (catalog + blobs), not library roots
 
 Two-level hex fan-out avoids huge flat directories (GUI file managers / `ls`). Catalog is the UX — do not treat browsing `blobs/` as the product. Library-root files may stay **hash-in-place** until copied into this store. Same `(algo, hash)` ⇒ one blob; never overwrite on size/byte mismatch (see `docs/architecture.md`).
 
-Display names and “original paths” live in the DB, not as the only identity.
+Display names and “original paths” live in the DB, not as the only identity. KeePass vault passwords stay in `kdbx_secrets.json` (never catalog SQLite); a one-shot migrate copies a legacy `~/.config/homesync/kdbx_secrets.json` into the data root when missing.
 
 ---
 
