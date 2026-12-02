@@ -2,20 +2,20 @@
 	description = "Homesync — Linux file catalog + Flutter phone client";
 
 	inputs = {
-		nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable?shallow=1";
-		flake-utils.url = "github:numtide/flake-utils?shallow=1";
+		nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
+		flake-utils.url = "github:numtide/flake-utils";
 
 		pyproject-nix = {
-			url = "github:pyproject-nix/pyproject.nix?shallow=1";
+			url = "github:pyproject-nix/pyproject.nix";
 			inputs.nixpkgs.follows = "nixpkgs";
 		};
 		uv2nix = {
-			url = "github:pyproject-nix/uv2nix?shallow=1";
+			url = "github:pyproject-nix/uv2nix";
 			inputs.pyproject-nix.follows = "pyproject-nix";
 			inputs.nixpkgs.follows = "nixpkgs";
 		};
 		pyproject-build-systems = {
-			url = "github:pyproject-nix/build-system-pkgs?shallow=1";
+			url = "github:pyproject-nix/build-system-pkgs";
 			inputs.pyproject-nix.follows = "pyproject-nix";
 			inputs.uv2nix.follows = "uv2nix";
 			inputs.nixpkgs.follows = "nixpkgs";
